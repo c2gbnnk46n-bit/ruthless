@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>ruths diaries — A Blog</title>
+        <meta name="A clean, single-page personal blog called ruth diaries with a home feed, individual post pages, tag filtering, live search, reading-time estimates and a light/dark toggle. Serif editorial typography on a warm paper background. Sample posts are placeholder content. Similar to a Substack or Ghost-style blog template.">
+        <style>
+            :root {
+                --bg: #faf7f2;
+                --fg: #1f1b16;
+                --muted: #6f675c;
+                --line: #e4ddd0;
+                --accent: #f00914ed;
+                --card: #fffdf9;
+                --serif: Georgia,'Iowan Old Style','Times New Roman',serif;
+                --sans: system-ui,-apple-system,'Segoe UI',Roboto,sans-serif
+            }
+
+            [data-theme=dark] {
+                --bg: #16130f;
+                --fg: #efe9df;
+                --muted: #a1988a;
+                --line: #2e2922;
+                --accent: #e8845f;
+                --card: #1d1914
+            }
+
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme=light]) {
+                    --bg:#742f53;
+                    --fg: #efe9df;
+                    --muted: #a1988a;
+                    --line: #2e2922;
+                    --accent: #f00914ed;
+                    --card: #1d1914
+                }
+            }
+
+            * {
+                box-sizing: border-box
+            }
+
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font-family: var(--serif);
+                line-height: 1.7;
+                -webkit-font-smoothing: antialiased
+            }
+
+            a {
+                color: inherit
+            }
+
+            @media (prefers-reduced-motion:reduce) {
+                *,*::before,*::after {
+                    animation: none!important;
+                    transition: none!important
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <style>
+            .wrap {
+                max-width: 720px;
+                margin: 0 auto;
+                padding: 0 20px
+            }
+
+            header.top {
+                border-bottom: 1px solid var(--line);
+                position: sticky;
+                top: 0;
+                background: color-mix(in srgb,var(--bg) 92%,transparent);
+                backdrop-filter: blur(8px);
+                z-index: 5
+            }
+
+            header.top .wrap {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                height: 60px;
+                gap: 12px
+            }
+
+            .brand {
+                font-weight: 700;
+                font-size: 1.25rem;
+                letter-spacing: -.01em;
+                text-decoration: none
+            }
+
+            .brand span {
+                color: var(--accent)
+            }
+
+            nav {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                font-family: var(--sans);
+                font-size: .9rem
+            }
+
+            nav a,nav button {
+                color: var(--muted);
+                text-decoration: none;
+                background: none;
+                border: 0;
+                padding: 8px 10px;
+                border-radius: 8px;
+                cursor: pointer;
+                font: inherit
+            }
+
+            nav a:hover,nav button:hover {
+                color: var(--fg);
+                background: var(--line)
+            }
+        </style>
+        <header class="top">
+            <div class="wrap">
+                <a class="brand" href="#" id="home">
+                    ruth<span>.</span>diaries
+                </a>
+                <nav>
+                    <a href="#about-me">About</a>
+                    </a><a href="#write">Write</a>
+                    <button id="theme" aria-label="Toggle dark mode">◐</button>
+                </nav>
+            </div>
+        </header>
+        <main class="wrap" id="app" aria-live="polite"></main>
+        <style>
+            .hero {
+                padding: 56px 0 28px
+            }
+
+            .hero h1 {
+                font-size: clamp(2rem,6vw,3rem);
+                line-height: 1.1;
+                margin: 0 0 12px;
+                letter-spacing: -.02em
+            }
+
+            .hero p {
+                color: var(--muted);
+                font-size: 1.1rem;
+                margin: 0;
+                max-width: 34em
+            }
+
+            .tools {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                margin: 8px 0 28px;
+                font-family: var(--sans)
+            }
+
+            .search {
+                width: 100%;
+                padding: 12px 14px;
+                border: 1px solid var(--line);
+                background: var(--card);
+                color: var(--fg);
+                border-radius: 10px;
+                font: inherit;
+                font-size: .95rem
+            }
+
+            .search:focus {
+                outline: 2px solid var(--accent);
+                outline-offset: 1px
+            }
+
+            .chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px
+            }
+
+            .chip {
+                font-size: .8rem;
+                padding: 5px 12px;
+                border-radius: 99px;
+                border: 1px solid var(--line);
+                background: none;
+                color: var(--muted);
+                cursor: pointer;
+                font-family: var(--sans)
+            }
+
+            .chip:hover {
+                color: var(--fg)
+            }
+
+            .chip.on {
+                background: var(--accent);
+                border-color: var(--accent);
+                color: #fff
+            }
+
+            .post-card {
+                display: block;
+                padding: 26px 0;
+                border-top: 1px solid var(--line);
+                text-decoration: none
+            }
+
+            .post-card:hover h2 {
+                color: var(--accent)
+            }
+
+            .meta {
+                font-family: var(--sans);
+                font-size: .8rem;
+                color: var(--muted);
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+                align-items: center
+            }
+
+            .tag {
+                color: var(--accent);
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: .06em;
+                font-size: .72rem
+            }
+
+            .post-card h2 {
+                font-size: 1.6rem;
+                line-height: 1.25;
+                margin: 8px 0;
+                letter-spacing: -.01em;
+                transition: color .15s
+            }
+
+            .post-card p {
+                margin: 0;
+                color: var(--muted)
+            }
+
+            .empty {
+                padding: 40px 0;
+                color: var(--muted);
+                text-align: center;
+                font-family: var(--sans)
+            }
+
+            .sample {
+                font-family: var(--sans);
+                font-size: .75rem;
+                color: var(--muted);
+                border: 1px dashed var(--line);
+                border-radius: 8px;
+                padding: 8px 12px;
+                margin: 0 0 8px
+            }
+        </style>
+        <style>
+            article {
+                padding: 48px 0 24px
+            }
+
+            article h1 {
+                font-size: clamp(2rem,6vw,2.8rem);
+                line-height: 1.15;
+                letter-spacing: -.02em;
+                margin: 10px 0 14px
+            }
+
+            article .lede {
+                font-size: 1.25rem;
+                color: var(--muted);
+                margin: 0 0 28px
+            }
+
+            article .body p {
+                margin: 0 0 1.3em;
+                font-size: 1.12rem
+            }
+
+            article .body h3 {
+                font-size: 1.4rem;
+                margin: 1.8em 0 .5em;
+                letter-spacing: -.01em
+            }
+
+            article blockquote {
+                margin: 1.6em 0;
+                padding: 4px 0 4px 20px;
+                border-left: 3px solid var(--accent);
+                font-style: italic;
+                font-size: 1.2rem
+            }
+
+            article ul {
+                padding-left: 1.3em;
+                font-size: 1.12rem
+            }
+
+            .back {
+                font-family: var(--sans);
+                font-size: .9rem;
+                color: var(--muted);
+                text-decoration: none;
+                display: inline-block;
+                margin-top: 28px
+            }
+
+            .back:hover {
+                color: var(--accent)
+            }
+
+            .pn {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+                border-top: 1px solid var(--line);
+                margin-top: 40px;
+                padding-top: 24px;
+                font-family: var(--sans);
+                font-size: .9rem
+            }
+
+            .pn a {
+                text-decoration: none;
+                color: var(--muted)
+            }
+
+            .pn a strong {
+                display: block;
+                color: var(--fg);
+                font-family: var(--serif);
+                font-size: 1.05rem;
+                margin-top: 2px
+            }
+
+            .pn a:hover strong {
+                color: var(--accent)
+            }
+
+            .pn .r {
+                text-align: right
+            }
+
+            .progress {
+                position: fixed;
+                top: 0;
+                left: 0;
+                height: 3px;
+                background: var(--accent);
+                width: 0;
+                z-index: 10
+            }
+
+            .comments {
+                margin-top: 44px;
+                border-top: 1px solid var(--line);
+                padding-top: 24px;
+                font-family: var(--sans)
+            }
+
+            .comments h4 {
+                margin: 0 0 12px;
+                font-size: 1rem
+            }
+
+            .comments form {
+                display: grid;
+                gap: 10px
+            }
+
+            .comments input,.comments textarea {
+                padding: 10px 12px;
+                border: 1px solid var(--line);
+                background: var(--card);
+                color: var(--fg);
+                border-radius: 8px;
+                font: inherit;
+                font-size: .95rem
+            }
+
+            .comments button {
+                justify-self: start;
+                background: var(--accent);
+                color: #fff;
+                border: 0;
+                border-radius: 8px;
+                padding: 9px 18px;
+                font: inherit;
+                cursor: pointer
+            }
+
+            .cm {
+                padding: 14px 0;
+                border-bottom: 1px solid var(--line)
+            }
+
+            .cm b {
+                font-size: .9rem
+            }
+
+            .cm small {
+                color: var(--muted);
+                margin-left: 8px
+            }
+
+            .cm p {
+                margin: 4px 0 0;
+                font-family: var(--serif)
+            }
+
+            .note {
+                color: var(--muted);
+                font-size: .8rem;
+                margin-top: 8px
+            }
+
+            footer {
+                border-top: 1px solid var(--line);
+                margin-top: 60px;
+                padding: 28px 0 48px;
+                font-family: var(--sans);
+                font-size: .85rem;
+                color: var(--muted)
+            }
+        </style><style>
+.wform{display:grid;gap:16px;font-family:var(--sans);font-size:.9rem;color:var(--muted)}
+.wform label{display:grid;gap:6px;font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.wform input,.wform textarea,#ex{padding:11px 13px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;font-size:1rem;width:100%}
+.wform textarea,#ex{font-family:var(--serif);line-height:1.6;resize:vertical}
+#ex{font-family:ui-monospace,Menlo,monospace;font-size:.78rem;line-height:1.4}
+.wform input:focus,.wform textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.hint{font-family:var(--sans);font-size:.82rem;color:var(--muted);margin:0}
+.hint code,.mine code{background:var(--line);padding:1px 6px;border-radius:5px;font-size:.8rem}
+.acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 22px;font:600 .95rem var(--sans);cursor:pointer;text-decoration:none}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--fg)}
+.mine{margin-top:44px;font-family:var(--sans)}
+.mine h3{font-family:var(--serif);font-size:1.3rem;margin:0 0 10px}
+.mrow{display:flex;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mrow a{flex:1;font-family:var(--serif);font-size:1.05rem;text-decoration:none}
+.mrow a:hover{color:var(--accent)}
+.lnk{background:none;border:0;color:var(--muted);cursor:pointer;font:.85rem var(--sans);padding:4px}
+.lnk:hover,.lnk.arm{color:var(--accent)}
+.imgbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.imgbar #wc{flex:1;min-width:160px;width:auto}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+article figure{margin:1.8em 0}
+article figure img{max-width:100%;height:auto;border-radius:10px;display:block}
+article figcaption{font-family:var(--sans);font-size:.85rem;color:var(--muted);margin-top:8px;text-align:center}
+
+.locked header.top,.locked footer{display:none}
+.gate{max-width:380px;margin:18vh auto 0;text-align:center;font-family:var(--sans)}
+.gate h1{font-family:var(--serif);font-size:2.2rem;margin:0 0 8px;letter-spacing:-.02em}
+.gate p{color:var(--muted);margin:0 0 22px}
+.gate form{display:grid;gap:14px}
+.gate input[type=password]{padding:12px 14px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;font-size:1rem;width:100%}
+.gate input[type=password]:focus{outline:2px solid var(--accent);outline-offset:1px}
+.rem{font-size:.85rem;color:var(--muted);display:flex;gap:8px;justify-content:center;align-items:center}
+@media (max-width:520px){.row2{grid-template-columns:1fr}.mrow{flex-wrap:wrap}}
+</style>
+        <footer>
+            <div class="wrap">
+                © <span id="yr"></span> ruth diaries · Built with plain HTML, CSS and JavaScript
+            </div>
+        </footer>
+        <script>
+            // ---- Sample content: ----
+            const SITE = {
+                name: "ruth diaries",
+                tagline: "a short blog about how awsome and amazing ruth is and no this is not going overboard.",
+                author: "somebody"
+            };
+            const POSTS = [{
+                slug: "hello-world",
+                title: "Hello, world: this is a mini personal appreciation for the one and only",
+                date: "2026-12-10",
+                tag: "Personal",
+                excerpt: "A blog and a mini paragraph of appreciation to her awsomeness.",
+                body: ["p:She's kind in a way that almost doesn't make sense, like she'll be going through her own stuff and still somehow notice you're quiet and check on you. She's interesting too, you never know what she's going to say next, one minute she's being deep and wise, and the next she's saying something so random you have to just stare at her. She's awesome and honestly just unique in every way, there's no one else who can make a normal day feel that special just by being there.And don't even get me started, because for someone so soft-hearted, she is so dramatic sometimes, always overthinking, always catching feelings over the smallest things, and always acting like she's fine when she's clearly not. But that's what makes her so strong. Emotionally and mentally, she's been through so much and she still shows up, still smiles, still loves people with her whole heart. She's a mess in the cutest way, but a strong mess, and that's exactly why she's unforgettable and awsome lets not forget that...PERIOD! .", "h:AS FOR HER TASTE IN MEN", "p:god is gonna need to help us with that heck he might even need to either build one from scratch for her or pull them right out of a manhwa or a k drama or a c drama ok thats too many dramas to list but honestly i dont blame them they look gooooooooood! and act right ...ok im not admiting it still judging her on this but gordan too.", "q:favourite physical traits about her.", "p:These are her top 3 physical traits nobody can compete with ,anyone who says otherwise can talk to a wall", "l:her smile|her hair|her waist"]
+            }, {
+                slug: "the-case-for-slow-software",
+                title: "her case with food",
+                date: "2026-12-03",
+                tag: "Craft",
+                excerpt: "a verry elegant and picky eater.",
+                body: ["p:though she may be picky with her food dont unerastimate her she can cook almost anything i wont be shocked if shes the one who taught gordan ramsy how to cook.", "h:what exectly is she picky about you wonder", "p:idk do i sound like her mother or her boyfriend go ask her                                               | either way here are the things i do know.", "p:she doest enjoy texured drinkd ,doesnt like mixing her slushies doesnt like coffee even though she owns a bag saying she likes it and knows how to make it from scatch if false advertisng could walk and talk that would be it likes the chicken burger at steers doeant drink alcohole so dont try poisoining this damsel not in distress, anything that sounds sweet and intesesting she will drink knowing her stomach will fight her on it later doesnt eat just any type of chocolate if you dont know which she likes then pack your bags and leave the frienship cause she will always remind you"]
+            }, {
+                slug: "a-walk-without-headphones",
+                title: "A dive into her music taste",
+                date: "2026-11-24",
+                tag: "Life",
+                excerpt: "ok i dont know much on this topic so help a brother out in the comment section.",
+                body: ["p:i do know shes highkey into k pop and could tell apart any song off the first 10 seconds of it.", "p:but what i do know is that bts is one of the pop groups she listens to most i know cause now i ended up listening to it they are good real good even found myself a favourite there  .", "h:What I would tell you to try", "l:sky walker by miguel,travis scott|shut up my moms calling by tyler the creator|earings by malcom todd"]
+            }, {
+                slug: "notes-on-reading-more",
+                title: "books",
+                date: "2026-11-15",
+                tag: "Craft",
+                excerpt: "im not gonna say anything here cause i might get murderd ny the time anyone reaches the second line.",
+                body: ["p:Counting books turns reading into a chore. I dropped the number and kept only one rule: always have something within arm's reach.", "q:Abandoning a book is not failure. It is editing your own education.", "p:The result was surprising. I read more, enjoyed it more, and remembered more of what I read thats all ill say here."]
+            }, {
+                slug: "small-kitchen-big-dinners",
+                title: "her outfit taste",
+                date: "2026-11-02",
+                tag: "Life",
+                excerpt: "this is about to be me talking about her outfit .",
+                body: ["p:Your style is honestly on another level, like you don't even try and you still end up looking better than everyone else. There's just something about the way you carry yourself that makes every outfit look like it was made specifically for you.What I love most is your taste, it's so unique. You don't just follow trends, you make them look like they were waiting for you to wear them. You have this eye for things other people would walk right past, and somehow you turn it into a whole look.You can pair anything, and I mean anything. Colours that shouldn't work together, pieces that look totally different, you put them together and suddenly it just makes sense. It's like you have this natural gift for fashion that can't be taught.And can we be honest, you have never had a bad outfit. Not one. Every single time you show up, it's a moment. People notice, even if they don't say it, they notice.Your clothes designs are really on another level. If you've ever seen them, you'd be mesmerised. The detail, the creativity, the way you think about every little thing, it's not just clothes, it's art.You don't just wear fashion, you create it. There's so much of your personality in everything you make and wear, bold, soft, fun, classy, all at once. That's why no one can copy you, because your style is you.Honestly, your fashion sense is just a part of what makes you so special. You walk in and the whole vibe changes. You're not just well-dressed, you're unforgettable.", "h:times i dont like what shes wearing", "l:the day i quite doing crazy dumb stupid stuff|the day pigs grow wings and fly|never"]
+            }, {
+                slug: "about-me",
+                title: "About",
+                date: "2026-12-01",
+                tag: "About",
+                hidden: true,
+                excerpt: "",
+                body: ["p:Hi, I am " + "someone behind the ruth diaries here we talk and have fun with/about ruth talk about all her uniqe and awsome,cute and amazing qualities so lets dive in and have fun."]
+            }];
+            const $ = s => document.querySelector(s)
+              , app = $('#app');
+            const esc = s => String(s).replace(/[&<>"]/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;'
+            }[c]));
+            const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            const words = p => p.body.join(' ').split(/\s+/).length
+              , rt = p => Math.max(1, Math.round(words(p) / 200)) + ' min read';
+            const LS='fn-posts';
+function mine(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}}
+function saveMine(a){try{localStorage.setItem(LS,JSON.stringify(a));return true}catch(e){return false}}
+let ALL=[],visible=[];
+function refresh(){
+  const have=new Set(POSTS.map(p=>p.slug));
+  ALL=[...POSTS,...mine().filter(p=>!have.has(p.slug))];
+  visible=ALL.filter(p=>!p.hidden).sort((a,b)=>b.date.localeCompare(a.date));
+}
+refresh();
+            let state = {
+                q: '',
+                tag: 'All'
+            };
+            try {
+                window.claude?.hot?.snapshot && window.claude.hot.snapshot( () => state)
+            } catch (e) {}
+
+            function card(p) {
+                return `<a class="post-card" href="#${p.slug}"><div class="meta"><span class="tag">${esc(p.tag)}</span><span>${fmt(p.date)}</span><span>·</span><span>${rt(p)}</span></div><h2>${esc(p.title)}</h2><p>${esc(p.excerpt)}</p></a>`
+            }
+            function home() {
+                const tags = ['All', ...new Set(visible.map(p => p.tag))];
+                app.innerHTML = `<section class="hero"><h1>${esc(SITE.name)}</h1><p>${esc(SITE.tagline)}</p></section>
+  <div class="sample">Sample post:post any and everything you like ..maybe.</div>
+  <div class="tools"><input class="search" id="q" type="search" placeholder="Search posts…" aria-label="Search posts" value="${esc(state.q)}"><div class="chips">${tags.map(t => `<button class="chip${t === state.tag ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+  <div id="list"></div>`;
+                const draw = () => {
+                    const q = state.q.toLowerCase();
+                    const r = visible.filter(p => (state.tag === 'All' || p.tag === state.tag) && (!q || (p.title + p.excerpt + p.body.join(' ')).toLowerCase().includes(q)));
+                    $('#list').innerHTML = r.length ? r.map(card).join('') : '<div class="empty">No posts match your search.</div>'
+                }
+                ;
+                draw();
+                $('#q').addEventListener('input', e => {
+                    state.q = e.target.value;
+                    draw()
+                }
+                );
+                document.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+                    state.tag = b.dataset.t;
+                    home()
+                }
+                );
+                document.title = SITE.name + ' — A Blog';
+            }
+            function render(p) {
+                return p.body.map(b => {
+                    const i = b.indexOf(':')
+                      , k = b.slice(0, i)
+                      , t = b.slice(i + 1);
+                      if(k==='i'){const j=t.lastIndexOf('|'),src=t.slice(0,j),alt=t.slice(j+1);return `<figure><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">${alt?`<figcaption>${esc(alt)}</figcaption>`:''}</figure>`}
+                    if (k === 'h')
+                        return `<h3>${esc(t)}</h3>`;
+                    if (k === 'q')
+                        return `<blockquote>${esc(t)}</blockquote>`;
+                    if (k === 'l')
+                        return `<ul>${t.split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+                    return `<p>${esc(t)}</p>`
+                }
+                ).join('')
+            }
+            function post(p) {
+                const i = visible.indexOf(p)
+                  , prev = visible[i + 1]
+                  , next = visible[i - 1];
+                const isPost = i >= 0;
+                app.innerHTML = `<article><div class="meta"><span class="tag">${esc(p.tag)}</span>${isPost ? `<span>${fmt(p.date)}</span><span>·</span><span>${rt(p)}</span>` : ''}</div>
+  <h1>${esc(p.title)}</h1><div class="body">${render(p)}</div>
+  ${isPost ? `<div class="pn"><div>${prev ? `<a href="#${prev.slug}">← Older<strong>${esc(prev.title)}</strong></a>` : ''}</div><div class="r">${next ? `<a href="#${next.slug}">Newer →<strong>${esc(next.title)}</strong></a>` : ''}</div></div>
+  <section class="comments"><h4>Comments</h4><div id="cms"></div><form id="cf"><input id="cn" placeholder="Your name" required maxlength="40"><textarea id="ct" rows="3" placeholder="Share a thought…" required maxlength="600"></textarea><button>Post comment</button></form><div class="note">Comments are saved in this browser only.</div></section>` : ''}
+  <a class="back" href="#">← All posts</a></article>`;
+                document.title = p.title + ' — ' + SITE.name;
+                if (isPost)
+                    comments(p.slug);
+            }
+            function comments(slug) {
+                const key = 'fn-c-' + slug;
+                let list = [];
+                try {
+                    list = JSON.parse(localStorage.getItem(key) || '[]')
+                } catch (e) {}
+                const draw = () => $('#cms').innerHTML = list.length ? list.map(c => `<div class="cm"><b>${esc(c.n)}</b><small>${esc(c.d)}</small><p>${esc(c.t)}</p></div>`).join('') : '<div class="note" style="margin:0 0 14px">Be the first to comment.</div>';
+                draw();
+                $('#cf').addEventListener('submit', e => {
+                    e.preventDefault();
+                    list.push({
+                        n: $('#cn').value.trim(),
+                        t: $('#ct').value.trim(),
+                        d: new Date().toLocaleDateString('en-GB')
+                    });
+                    try {
+                        localStorage.setItem(key, JSON.stringify(list))
+                    } catch (_) {}
+                    $('#ct').value = '';
+                    draw()
+                }
+                );
+            }
+           function toBody(raw,images){
+  const out=[];
+  raw.replace(/\r/g,'').split(/\n\s*\n/).forEach(block=>{
+    const L=block.split('\n').map(l=>l.trim()).filter(Boolean);
+    if(!L.length)return;
+    const im=L.length===1&&L[0].match(/^!\[(.*)\]\((.+)\)$/);
+    if(im){
+      let src=im[2].trim();
+      if(src[0]==='#')src=(images&&images[src.slice(1)])||'';
+      if(/^(data:image\/(png|jpe?g|webp|gif);base64,|https?:\/\/)/i.test(src))out.push('i:'+src+'|'+im[1].replace(/\|/g,'/'));
+      return;
+    }
+    if(L.every(l=>/^[-*] /.test(l)))out.push('l:'+L.map(l=>l.slice(2).replace(/\|/g,'/')).join('|'));
+    else if(L[0].startsWith('# '))out.push('h:'+L[0].slice(2));
+    else if(L[0].startsWith('> '))out.push('q:'+L.map(l=>l.replace(/^> ?/,'')).join(' '));
+    else out.push('p:'+L.join(' '));
+  });
+  return out;
+}
+function mkSlug(title,skip){
+  let base=title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'post';
+  if(['write','about-me'].includes(base))base+='-post';
+  let s=base,n=2;const taken=x=>ALL.some(p=>p.slug===x&&p.slug!==skip);
+  while(taken(s))s=base+'-'+n++;
+  return s;
+}
+function writePage(edit){
+  const list=mine().sort((a,b)=>b.date.localeCompare(a.date));
+  const cur=edit?list.find(p=>p.slug===edit):null;
+  const imgs={...(cur?.images||{})};
+  const today=new Date().toISOString().slice(0,10);
+  const tags=[...new Set(visible.map(p=>p.tag))];
+  app.innerHTML=`<section class="hero"><h1>${cur?'Edit post':'Write a post'}</h1><p>Posts you publish here are saved in this browser. Use Export below to make them permanent for every visitor.</p></section>
+  <form id="wf" class="wform">
+    <label>Title<input id="wt" required maxlength="120" value="${esc(cur?.title||'')}"></label>
+    <div class="row2"><label>Tag<input id="wg" list="tl" required maxlength="24" value="${esc(cur?.tag||'')}" placeholder="e.g. Life"><datalist id="tl">${tags.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></label>
+    <label>Date<input id="wd" type="date" required value="${esc(cur?.date||today)}"></label></div>
+    <label>Short teaser<input id="we" maxlength="200" value="${esc(cur?.excerpt||'')}" placeholder="One line shown on the home page"></label>
+    <label>Post<textarea id="wb" rows="14" required placeholder="Write here. Leave a blank line between paragraphs.">${esc(cur?.raw||'')}</textarea></label>
+   <div class="imgbar"><button class="btn ghost" id="wib" type="button">+ Add image</button><input id="wc" maxlength="80" placeholder="Caption (optional, type before adding)"><input id="wi" type="file" accept="image/*" hidden></div><div id="thumbs" class="thumbs"></div>
+    <p class="hint"><b>Formatting:</b> line = new whatever you say pretty
+    <div class="acts"><button class="btn" type="submit">${cur?'Save changes':'Publish post'}</button>${cur?'<a class="btn ghost" href="#write">Cancel</a>':''}<span id="wmsg" class="hint"></span></div>
+  </form>
+  <section class="mine"><h3>Your posts (${list.length})</h3>${list.length?list.map(p=>`<div class="mrow"><a href="#${p.slug}">${esc(p.title)}</a><span class="hint">${fmt(p.date)}</span><button class="lnk" data-e="${p.slug}">Edit</button><button class="lnk del" data-d="${p.slug}">Delete</button></div>`).join(''):'<p class="hint">Nothing yet. Your published posts will appear here.</p>'}</section>
+  ${list.length?`<section class="mine"><h3>Make them permanent</h3><p class="hint">Browser-saved posts are only visible to you. To publish them for everyone, copy this code, paste it into the <code>POSTS</code> list in <code>index.html</code> (before the <code>about-me</code> entry), then re-upload the file.</p><textarea id="ex" rows="8" readonly></textarea><div class="acts"><button class="btn ghost" id="cp" type="button">Copy code</button><span id="cmsg" class="hint"></span></div></section>`:''}`;
+  document.title='Write — '+SITE.name;
+  const thumbs=()=>{$('#thumbs').innerHTML=Object.entries(imgs).map(([k,v])=>`<img src="${esc(v)}" alt="" title="${k}">`).join('')};
+  thumbs();
+  $('#wib').onclick=()=>$('#wi').click();
+  $('#wi').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{const im=new Image();
+      im.onload=()=>{
+        const s=Math.min(1,1400/Math.max(im.width,im.height));
+        const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+        const id='img'+Date.now();imgs[id]=c.toDataURL('image/jpeg',.82);
+        const cap=$('#wc').value.trim().replace(/[\[\]()]/g,'');
+        const ta=$('#wb'),pos=ta.selectionStart??ta.value.length;
+        ta.value=ta.value.slice(0,pos)+'\n\n!['+cap+'](#'+id+')\n\n'+ta.value.slice(pos);
+        $('#wc').value='';thumbs();$('#wmsg').textContent='Image added.';
+      };
+      im.onerror=()=>{$('#wmsg').textContent='Could not read that image.'};
+      im.src=rd.result};
+    rd.readAsDataURL(f);e.target.value='';
+  };
+  if(list.length){
+    $('#ex').value=list.map(p=>{const{raw,images,...o}=p;return JSON.stringify(o,null,1)+','}).join('\n');
+    $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#ex').value);$('#cmsg').textContent='Copied.'}catch(e){$('#ex').select();$('#cmsg').textContent='Press copy on your keyboard (Ctrl/Cmd+C).'}};
+  }
+  $('#wf').addEventListener('submit',e=>{
+    e.preventDefault();
+    const raw=$('#wb').value.trim(),title=$('#wt').value.trim();
+    const body=toBody(raw,imgs);
+    if(!body.length){$('#wmsg').textContent='Please write something first.';return}
+    const all=mine();
+    const slug=cur?cur.slug:mkSlug(title);
+    const entry={slug,title,date:$('#wd').value,tag:$('#wg').value.trim(),excerpt:$('#we').value.trim()||body.find(b=>b[0]==='p')?.slice(2,160)||'',body,raw,images:Object.fromEntries(Object.entries(imgs).filter(([k])=>raw.includes('#'+k+')')))};
+    const i=all.findIndex(p=>p.slug===slug);
+    i>=0?all[i]=entry:all.push(entry);
+    if(!saveMine(all)){$('#wmsg').textContent='Could not save:browser storage is full. use fewer or small images.';return}
+    location.hash=slug;
+  });
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>writePage(b.dataset.e));
+  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
+    if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Click again to delete';return}
+    saveMine(mine().filter(p=>p.slug!==b.dataset.d));refresh();writePage();
+  });
+}
+            function route() {
+                const h = location.hash.replace('#', '');
+                const p = ALL.find(x => x.slug === h);
+                document.querySelector('.progress')?.remove();
+                if(h==="write"){writePage();window.onscroll=null;scrollTo(0,0);return}
+                p ? post(p) : home();
+                if (p) {
+                    const bar = document.createElement('div');
+                    bar.className = 'progress';
+                    document.body.appendChild(bar);
+                    window.onscroll = () => {
+                        const d = document.documentElement;
+                        bar.style.width = (d.scrollTop / Math.max(1, d.scrollHeight - d.clientHeight) * 100) + '%'
+                    }
+                } else
+                    window.onscroll = null;
+                scrollTo(0, 0);
+            }
+const GATE_ON=true;            // set to false to switch the password screen off
+const PASSWORD='Ruth is awsome';    // <-- put your own password here
+function unlocked(){try{return localStorage.getItem('fn-ok')==='1'||sessionStorage.getItem('fn-ok')==='1'}catch(e){return false}}
+function gate(){
+  document.body.classList.add('locked');
+  document.title=SITE.name;
+  app.innerHTML=`<div class="gate"><h1>${esc(SITE.name)}</h1><p>This blog is private. Enter the password to continue.</p>
+  <form id="gf"><input id="gp" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
+  <label class="rem"><input id="gr" type="checkbox"> Remember me on this device</label>
+  <button class="btn" type="submit">Enter</button><div id="gm" class="hint"></div></form></div>`;
+  $('#gf').addEventListener('submit',e=>{
+    e.preventDefault();
+    if($('#gp').value===PASSWORD){
+      try{($('#gr').checked?localStorage:sessionStorage).setItem('fn-ok','1')}catch(_){}
+      start();
+    }else{$('#gm').textContent='Wrong password. Please try again.';$('#gp').select()}
+  });
+}
+function start(){document.body.classList.remove('locked');addEventListener('hashchange',route);route()}
+(!GATE_ON||unlocked())?start():gate();
+            $('#yr').textContent = new Date().getFullYear();
+            $('#theme').onclick = () => {
+                const r = document.documentElement
+                  , dark = getComputedStyle(r).getPropertyValue('--bg').trim() === '#16130f';
+                r.dataset.theme = dark ? 'light' : 'dark'
+            }
+            ;
+        </script>
+    </body>
+</html>
