@@ -475,6 +475,7 @@ article figcaption{font-family:var(--sans);font-size:.85rem;color:var(--muted);m
                 © <span id="yr"></span> ruth diaries · Built with plain HTML, CSS and JavaScript
             </div>
         </footer>
+        <script src=">https://c2gbnnk46n-bit.github.io/ruthless/</script>
         <script>
             // ---- Sample content: ----
             const SITE = {
@@ -541,14 +542,28 @@ article figcaption{font-family:var(--sans);font-size:.85rem;color:var(--muted);m
             });
             const words = p => p.body.join(' ').split(/\s+/).length
               , rt = p => Math.max(1, Math.round(words(p) / 200)) + ' min read';
-            const LS='fn-posts';
-function mine(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}}
-function saveMine(a){try{localStorage.setItem(LS,JSON.stringify(a));return true}catch(e){return false}}
+            // ---- Online database: paste your two Supabase values here ----
+const SUPABASE_URL='https://YOUR-PROJECT.supabase.co';
+const SUPABASE_KEY='YOUR-PUBLISHABLE-KEY'; // never put the secret / service_role key here
+const db=window.supabase&&!SUPABASE_URL.includes('YOUR-PROJECT')?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{flowType:'pkce'}}):null;
+let user=null,admin=false,cloud=[];
+// Never trust stored data: keep only well-formed values
+const clean=p=>({...p,slug:String(p.slug).replace(/[^a-z0-9-]/g,''),
+  body:Array.isArray(p.body)?p.body.filter(b=>typeof b==='string'):[],
+  images:Object.fromEntries(Object.entries(p.images||{}).filter(([k,v])=>/^img\d+$/.test(k)&&typeof v==='string'))});
+async function load(){
+  if(!db)return;
+  const a=user?await db.rpc('is_admin'):null;
+  admin=a?.data===true;
+  const {data,error}=await db.from('posts').select('*').order('date',{ascending:false});
+  if(error){console.error(error);return}
+  cloud=data.map(clean);
+}
 let ALL=[],visible=[];
 function refresh(){
   const have=new Set(POSTS.map(p=>p.slug));
-  ALL=[...POSTS,...mine().filter(p=>!have.has(p.slug))];
-  visible=ALL.filter(p=>!p.hidden).sort((a,b)=>b.date.localeCompare(a.date));
+  ALL=[...POSTS,...cloud.filter(p=>!have.has(p.slug))];
+  visible=ALL.filter(p=>!p.hidden&&p.approved!==false).sort((a,b)=>b.date.localeCompare(a.date));
 }
 refresh();
             let state = {
@@ -611,35 +626,30 @@ refresh();
                 app.innerHTML = `<article><div class="meta"><span class="tag">${esc(p.tag)}</span>${isPost ? `<span>${fmt(p.date)}</span><span>·</span><span>${rt(p)}</span>` : ''}</div>
   <h1>${esc(p.title)}</h1><div class="body">${render(p)}</div>
   ${isPost ? `<div class="pn"><div>${prev ? `<a href="#${prev.slug}">← Older<strong>${esc(prev.title)}</strong></a>` : ''}</div><div class="r">${next ? `<a href="#${next.slug}">Newer →<strong>${esc(next.title)}</strong></a>` : ''}</div></div>
-  <section class="comments"><h4>Comments</h4><div id="cms"></div><form id="cf"><input id="cn" placeholder="Your name" required maxlength="40"><textarea id="ct" rows="3" placeholder="Share a thought…" required maxlength="600"></textarea><button>Post comment</button></form><div class="note">Comments are saved in this browser only.</div></section>` : ''}
+  <section class="comments"><h4>Comments</h4><div id="cms"></div><form id="cf"><input id="cn" placeholder="Your name" required maxlength="40"><textarea id="ct" rows="3" placeholder="Share a thought…" required maxlength="600"></textarea><button>Post comment</button></form></section>` : ''}
   <a class="back" href="#">← All posts</a></article>`;
                 document.title = p.title + ' — ' + SITE.name;
                 if (isPost)
                     comments(p.slug);
             }
-            function comments(slug) {
-                const key = 'fn-c-' + slug;
-                let list = [];
-                try {
-                    list = JSON.parse(localStorage.getItem(key) || '[]')
-                } catch (e) {}
-                const draw = () => $('#cms').innerHTML = list.length ? list.map(c => `<div class="cm"><b>${esc(c.n)}</b><small>${esc(c.d)}</small><p>${esc(c.t)}</p></div>`).join('') : '<div class="note" style="margin:0 0 14px">Be the first to comment.</div>';
-                draw();
-                $('#cf').addEventListener('submit', e => {
-                    e.preventDefault();
-                    list.push({
-                        n: $('#cn').value.trim(),
-                        t: $('#ct').value.trim(),
-                        d: new Date().toLocaleDateString('en-GB')
-                    });
-                    try {
-                        localStorage.setItem(key, JSON.stringify(list))
-                    } catch (_) {}
-                    $('#ct').value = '';
-                    draw()
-                }
-                );
-            }
+           async function comments(slug){
+  const box=$('#cms'),form=$('#cf');
+  if(!db){box.innerHTML='<div class="note">Comments are not set up yet.</div>';form.style.display='none';return}
+  if(!user){form.style.display='none';form.insertAdjacentHTML('afterend','<p class="note"><a href="#write">Sign in</a> to comment.</p>')}
+  const draw=async()=>{
+    const {data,error}=await db.from('comments').select('*').eq('slug',slug).order('created_at');
+    if(error){box.innerHTML='<div class="note">Could not load comments.</div>';return}
+    box.innerHTML=data.length?data.map(c=>`<div class="cm"><b>${esc(c.name)}</b><small>${esc(new Date(c.created_at).toLocaleDateString('en-GB'))}</small><p>${esc(c.text)}</p>${user&&(admin||user.id===c.author)?`<button class="lnk" data-c="${esc(c.id)}">Delete</button>`:''}</div>`).join(''):'<div class="note" style="margin:0 0 14px">No comments yet.</div>';
+    box.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{await db.from('comments').delete().eq('id',b.dataset.c);draw()});
+  };
+  form.addEventListener('submit',async e=>{e.preventDefault();
+    const name=$('#cn').value.trim(),text=$('#ct').value.trim();
+    if(!name||!text)return;
+    const {error}=await db.from('comments').insert({slug,name,text});
+    if(error){alert('Could not post your comment.');return}
+    $('#ct').value='';draw()});
+  draw();
+}
            function toBody(raw,images){
   const out=[];
   raw.replace(/\r/g,'').split(/\n\s*\n/).forEach(block=>{
@@ -666,13 +676,22 @@ function mkSlug(title,skip){
   while(taken(s))s=base+'-'+n++;
   return s;
 }
+function signInPage(){
+  app.innerHTML=`<section class="hero"><h1>Sign in to write</h1><p>Enter your email and we will send you a sign-in link. Open it in this same browser.</p></section>
+  ${db?'<form id="lf" class="wform"><label>Email<input id="le" type="email" required></label><div class="acts"><button class="btn">Send link</button><span id="lmsg" class="hint"></span></div></form>':'<p class="hint">Posting is not set up yet.</p>'}`;
+  document.title='Sign in — '+SITE.name;
+  if(db)$('#lf').onsubmit=async e=>{e.preventDefault();
+    const {error}=await db.auth.signInWithOtp({email:$('#le').value.trim(),options:{emailRedirectTo:location.origin+location.pathname}});
+    $('#lmsg').textContent=error?error.message:'Check your email.'};
+}
 function writePage(edit){
-  const list=mine().sort((a,b)=>b.date.localeCompare(a.date));
+  if(!user){signInPage();return}
+  const list=cloud.filter(p=>admin||p.author===user.id);
   const cur=edit?list.find(p=>p.slug===edit):null;
   const imgs={...(cur?.images||{})};
   const today=new Date().toISOString().slice(0,10);
   const tags=[...new Set(visible.map(p=>p.tag))];
-  app.innerHTML=`<section class="hero"><h1>${cur?'Edit post':'Write a post'}</h1><p>Posts you publish here are saved in this browser. Use Export below to make them permanent for every visitor.</p></section>
+  app.innerHTML=`<section class="hero"><h1>${cur?'Edit post':'Write a post'}</h1><p>${admin?'You are the admin: your posts go live at once, and you can approve others below.':'Your post appears to everyone once the site owner approves it.'}</p></section>
   <form id="wf" class="wform">
     <label>Title<input id="wt" required maxlength="120" value="${esc(cur?.title||'')}"></label>
     <div class="row2"><label>Tag<input id="wg" list="tl" required maxlength="24" value="${esc(cur?.tag||'')}" placeholder="e.g. Life"><datalist id="tl">${tags.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></label>
@@ -681,11 +700,11 @@ function writePage(edit){
     <label>Post<textarea id="wb" rows="14" required placeholder="Write here. Leave a blank line between paragraphs.">${esc(cur?.raw||'')}</textarea></label>
    <div class="imgbar"><button class="btn ghost" id="wib" type="button">+ Add image</button><input id="wc" maxlength="80" placeholder="Caption (optional, type before adding)"><input id="wi" type="file" accept="image/*" hidden></div><div id="thumbs" class="thumbs"></div>
     <p class="hint"><b>Formatting:</b> line = new whatever you say pretty
-    <div class="acts"><button class="btn" type="submit">${cur?'Save changes':'Publish post'}</button>${cur?'<a class="btn ghost" href="#write">Cancel</a>':''}<span id="wmsg" class="hint"></span></div>
+    <div class="acts"><button class="btn" type="submit">${cur?'Save changes':admin?'Publish post':'Submit for approval'}</button>${cur?'<a class="btn ghost" href="#write">Cancel</a>':''}<span id="wmsg" class="hint"></span></div>
   </form>
   <section class="mine"><h3>Your posts (${list.length})</h3>${list.length?list.map(p=>`<div class="mrow"><a href="#${p.slug}">${esc(p.title)}</a><span class="hint">${fmt(p.date)}</span><button class="lnk" data-e="${p.slug}">Edit</button><button class="lnk del" data-d="${p.slug}">Delete</button></div>`).join(''):'<p class="hint">Nothing yet. Your published posts will appear here.</p>'}</section>
-  ${list.length?`<section class="mine"><h3>Make them permanent</h3><p class="hint">Browser-saved posts are only visible to you. To publish them for everyone, copy this code, paste it into the <code>POSTS</code> list in <code>index.html</code> (before the <code>about-me</code> entry), then re-upload the file.</p><textarea id="ex" rows="8" readonly></textarea><div class="acts"><button class="btn ghost" id="cp" type="button">Copy code</button><span id="cmsg" class="hint"></span></div></section>`:''}`;
-  document.title='Write — '+SITE.name;
+  <section class="mine"><h3>${admin?'All posts':'Your posts'} (${list.length})</h3>${list.length?list.map(p=>`<div class="mrow"><a href="#${p.slug}">${esc(p.title)}</a><span class="hint">${p.approved?fmt(p.date):'Awaiting approval'}</span>${admin&&!p.approved?`<button class="lnk" data-a="${p.slug}">Approve</button>`:''}<button class="lnk" data-e="${p.slug}">Edit</button><button class="lnk del" data-d="${p.slug}">Delete</button></div>`).join(''):'<p class="hint">Nothing yet.</p>'}</section>
+  <div class="acts"><button class="lnk" id="so" type="button">Sign out</button></div>`;
   const thumbs=()=>{$('#thumbs').innerHTML=Object.entries(imgs).map(([k,v])=>`<img src="${esc(v)}" alt="" title="${k}">`).join('')};
   thumbs();
   $('#wib').onclick=()=>$('#wi').click();
@@ -708,29 +727,34 @@ function writePage(edit){
     rd.readAsDataURL(f);e.target.value='';
   };
   if(list.length){
-    $('#ex').value=list.map(p=>{const{raw,images,...o}=p;return JSON.stringify(o,null,1)+','}).join('\n');
-    $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#ex').value);$('#cmsg').textContent='Copied.'}catch(e){$('#ex').select();$('#cmsg').textContent='Press copy on your keyboard (Ctrl/Cmd+C).'}};
-  }
-  $('#wf').addEventListener('submit',e=>{
+      $('#so').onclick=()=>db.auth.signOut();
+  $('#wf').addEventListener('submit',async e=>{
     e.preventDefault();
     const raw=$('#wb').value.trim(),title=$('#wt').value.trim();
     const body=toBody(raw,imgs);
     if(!body.length){$('#wmsg').textContent='Please write something first.';return}
-    const all=mine();
-    const slug=cur?cur.slug:mkSlug(title);
+    // random ending stops two writers from getting the same address
+    const slug=cur?cur.slug:mkSlug(title).slice(0,100)+'-'+Math.random().toString(36).slice(2,7);
     const entry={slug,title,date:$('#wd').value,tag:$('#wg').value.trim(),excerpt:$('#we').value.trim()||body.find(b=>b[0]==='p')?.slice(2,160)||'',body,raw,images:Object.fromEntries(Object.entries(imgs).filter(([k])=>raw.includes('#'+k+')')))};
-    const i=all.findIndex(p=>p.slug===slug);
-    i>=0?all[i]=entry:all.push(entry);
-    if(!saveMine(all)){$('#wmsg').textContent='Could not save:browser storage is full. use fewer or small images.';return}
+    if(!admin)entry.approved=false;else if(!cur)entry.approved=true;
+    const btn=e.submitter;btn.disabled=true;$('#wmsg').textContent='Saving…';
+    const q=cur?db.from('posts').update(entry).eq('slug',slug):db.from('posts').insert(entry);
+    const {data,error}=await q.select('slug');
+    if(error||!data.length){btn.disabled=false;$('#wmsg').textContent='Could not save. Try smaller images, or sign in again.';return}
+    await load();refresh();
     location.hash=slug;
   });
+  const change=async q=>{const {error}=await q;if(error){alert('That did not work.');return}await load();refresh();writePage()};
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>writePage(b.dataset.e));
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>change(db.from('posts').update({approved:true}).eq('slug',b.dataset.a)));
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
     if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Click again to delete';return}
-    saveMine(mine().filter(p=>p.slug!==b.dataset.d));refresh();writePage();
+    change(db.from('posts').delete().eq('slug',b.dataset.d));
   });
 }
+    
             function route() {
+                refresh();
                 const h = location.hash.replace('#', '');
                 const p = ALL.find(x => x.slug === h);
                 document.querySelector('.progress')?.remove();
@@ -766,8 +790,18 @@ function gate(){
     }else{$('#gm').textContent='Wrong password. Please try again.';$('#gp').select()}
   });
 }
-function start(){document.body.classList.remove('locked');addEventListener('hashchange',route);route()}
+let started=false;
+function start(){started=true;document.body.classList.remove('locked');addEventListener('hashchange',route);route()}
 (!GATE_ON||unlocked())?start():gate();
+if(db){
+  let seen;
+  db.auth.onAuthStateChange((_,session)=>{
+    const id=session?.user?.id||null;
+    if(id===seen)return; // ignore token refreshes so typing is not lost
+    seen=id;user=session?.user||null;
+    setTimeout(async()=>{await load();refresh();if(started)route()},0);
+  });
+}
             $('#yr').textContent = new Date().getFullYear();
             $('#theme').onclick = () => {
                 const r = document.documentElement
