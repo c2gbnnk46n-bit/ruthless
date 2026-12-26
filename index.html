@@ -543,8 +543,8 @@ article figcaption{font-family:var(--sans);font-size:.85rem;color:var(--muted);m
             const words = p => p.body.join(' ').split(/\s+/).length
               , rt = p => Math.max(1, Math.round(words(p) / 200)) + ' min read';
             // ---- Online database: paste your two Supabase values here ----
-const SUPABASE_URL='https://wtqtrnlkqzhmeuoetqyl.supabase.co
-const SUPABASE_KEY='sb_publishable_jGw835yoNbS04Nbs0bjAbA_2gqghA75
+const SUPABASE_URL='https://wtqtrnlkqzhmeuoetqyl.supabase.co';
+const SUPABASE_KEY='sb_publishable_jGw835yoNbS04Nbs0bjAbA_2gqghA75';
 const db=window.supabase&&!SUPABASE_URL.includes('YOUR-PROJECT')?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{flowType:'pkce'}}):null;
 let user=null,admin=false,cloud=[];
 // Never trust stored data: keep only well-formed values
